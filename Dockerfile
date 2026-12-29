@@ -4,7 +4,7 @@ FROM node:20-alpine AS builder
 
 # Allow passing VITE_API_BASE_URL at build time. Default to the deployed backend URL so
 # both local builds and Docker builds target the correct backend unless overridden.
-ARG VITE_API_BASE_URL=https://edupath-jmx6.onrender.com/api/v1
+ARG VITE_API_BASE_URL=https://edupath-jmx6.onrender.com
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 WORKDIR /app

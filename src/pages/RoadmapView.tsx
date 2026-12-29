@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,16 +20,39 @@ const RoadmapView = () => {
   const {
     modules,
     moduleProgress,
+    clickedResources,
     selectedModuleId,
     setSelectedModuleId,
     viewMode,
     setViewMode,
     conversationId,
+    setConversationId,
     setModules,
+    setMessages,
+    syncProgressFromServer,
   } = useAppStore();
 
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [showChat, setShowChat] = useState(false);
+
+  // Sync persisted progress and clicked resource links from backend on session load
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    conversationApi
+      .getProgress(conversationId)
+      .then((res) => {
+        if (!cancelled) {
+          syncProgressFromServer(res.module_progress, res.clicked_resources);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not sync session progress:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, syncProgressFromServer]);
 
   const selectedModule = modules.find((m) => m.id === selectedModuleId) || null;
   const completedCount = Object.values(moduleProgress).filter((s) => s === 'completed').length;
@@ -48,7 +71,7 @@ const RoadmapView = () => {
     try {
       const roadmap = await conversationApi.regenerateRoadmap(conversationId);
 
-      const modules = Array.isArray(roadmap)
+      const newModules = Array.isArray(roadmap)
         ? roadmap
         : Array.isArray((roadmap as any).modules)
         ? (roadmap as any).modules
@@ -56,14 +79,18 @@ const RoadmapView = () => {
         ? (roadmap as any).roadmap
         : null;
 
-      if (!modules) {
+      if (!newModules) {
         console.warn('regenerateRoadmap returned unexpected shape:', roadmap);
         toast.error('Received unexpected response from backend');
         setIsRegenerating(false);
         return;
       }
 
-      setModules(modules);
+      setModules(newModules);
+      if ((roadmap as any)?.roadmap_id) {
+        setConversationId((roadmap as any).roadmap_id);
+        setMessages([]);
+      }
       toast.success('Roadmap regenerated successfully!');
     } catch (error) {
       toast.error('Failed to regenerate roadmap');
@@ -77,8 +104,27 @@ const RoadmapView = () => {
     return null;
   }
 
+  // Responsive 12-column workspace grid so the module detail sidebar docks
+  // alongside the roadmap and chatbot instead of covering/hiding the chat UI.
+  const hasDetail = Boolean(selectedModule);
+
+  const roadmapColClass =
+    hasDetail && showChat
+      ? 'lg:col-span-7 xl:col-span-4'
+      : hasDetail
+      ? 'lg:col-span-7'
+      : showChat
+      ? 'lg:col-span-8'
+      : 'lg:col-span-12';
+
+  const detailColClass =
+    hasDetail && showChat ? 'lg:col-span-5 xl:col-span-4' : 'lg:col-span-5';
+
+  const chatColClass =
+    hasDetail && showChat ? 'lg:col-span-12 xl:col-span-4' : 'lg:col-span-4';
+
   return (
-    <div className="container mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 space-y-6">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -92,9 +138,9 @@ const RoadmapView = () => {
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
-            variant="outline"
+            variant={showChat ? 'default' : 'outline'}
             onClick={() => setShowChat(!showChat)}
             className="gap-2"
           >
@@ -128,18 +174,23 @@ const RoadmapView = () => {
         </Card>
       </motion.div>
 
-      {/* Main Content */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Main Responsive Workspace Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Graph / List View */}
         <motion.div
+          layout
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-          className={showChat ? 'lg:col-span-2' : 'lg:col-span-3'}
+          transition={{ duration: 0.25 }}
+          className={roadmapColClass}
         >
-          <Card className="p-6 glass">
-            <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as '3d' | '2d')}>
-              <TabsList className="mb-4">
+          <Card className="p-6 glass h-[680px] flex flex-col overflow-hidden">
+            <Tabs
+              value={viewMode}
+              onValueChange={(v) => setViewMode(v as '3d' | '2d')}
+              className="flex flex-col flex-1 min-h-0"
+            >
+              <TabsList className="mb-4 w-fit shrink-0">
                 <TabsTrigger value="3d" className="gap-2">
                   <Box className="h-4 w-4" />
                   3D View
@@ -150,7 +201,7 @@ const RoadmapView = () => {
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="3d" className="h-[600px]">
+              <TabsContent value="3d" className="flex-1 min-h-0 mt-0">
                 {viewMode === '3d' && (
                   <GraphErrorBoundary fallbackAction={() => setViewMode('2d')}>
                     <ThreeDGraph modules={modules} onModuleClick={handleModuleClick} />
@@ -158,38 +209,74 @@ const RoadmapView = () => {
                 )}
               </TabsContent>
 
-              <TabsContent value="2d" className="space-y-4 max-h-[600px] overflow-y-auto">
-                {modules.map((module) => (
-                  <ModuleCard
-                    key={module.id}
-                    module={module}
-                    status={moduleProgress[module.id] || 'not_started'}
-                    onClick={() => handleModuleClick(module.id)}
-                  />
-                ))}
+              <TabsContent
+                value="2d"
+                className="flex-1 min-h-0 mt-0 space-y-4 overflow-y-auto pr-1"
+              >
+                {modules.map((module) => {
+                  const visited = clickedResources?.[module.id] || [];
+                  const openedCount = (module.resources || []).filter((r) =>
+                    visited.includes(r.url)
+                  ).length;
+                  return (
+                    <ModuleCard
+                      key={module.id}
+                      module={module}
+                      status={moduleProgress[module.id] || 'not_started'}
+                      openedResourcesCount={openedCount}
+                      isSelected={selectedModuleId === module.id}
+                      onClick={() => handleModuleClick(module.id)}
+                    />
+                  );
+                })}
               </TabsContent>
             </Tabs>
           </Card>
         </motion.div>
 
-        {/* Chat Panel */}
-        {showChat && (
+        {/* Docked Module Detail Panel (Desktop lg+: inline column, never covers chat) */}
+        {selectedModule && (
           <motion.div
+            key={selectedModule.id}
+            layout
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-            className="lg:col-span-1"
+            transition={{ duration: 0.25 }}
+            className={`hidden lg:block ${detailColClass}`}
           >
-            <ChatPanel />
+            <ModuleDetailPanel
+              module={selectedModule}
+              variant="docked"
+              onClose={() => setSelectedModuleId(null)}
+            />
+          </motion.div>
+        )}
+
+        {/* Chat Panel (Always visible alongside roadmap and module details) */}
+        {showChat && (
+          <motion.div
+            layout
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.25 }}
+            className={chatColClass}
+          >
+            <ChatPanel
+              className="h-[680px]"
+              onClose={() => setShowChat(false)}
+            />
           </motion.div>
         )}
       </div>
 
-      {/* Module Detail Panel */}
-      <ModuleDetailPanel
-        module={selectedModule}
-        onClose={() => setSelectedModuleId(null)}
-      />
+      {/* Mobile Module Detail Drawer (< lg screens only) */}
+      <div className="lg:hidden">
+        <ModuleDetailPanel
+          module={selectedModule}
+          variant="drawer"
+          onClose={() => setSelectedModuleId(null)}
+        />
+      </div>
     </div>
   );
 };

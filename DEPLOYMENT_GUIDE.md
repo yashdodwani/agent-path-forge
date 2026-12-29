@@ -42,7 +42,7 @@ Your Dockerfile is now **ready for Render deployment**! Here's what's correctly 
 Add this environment variable (optional - already has default):
 
 ```
-VITE_API_BASE_URL=https://edupath-jmx6.onrender.com/api/v1
+VITE_API_BASE_URL=https://edupath-jmx6.onrender.com
 ```
 
 **Note**: This is already set as default in the Dockerfile, so you only need to override it if you want to use a different backend.
@@ -74,7 +74,7 @@ docker run -p 8080:8080 edupath-frontend
 ## ⚠️ Important Notes
 
 ### API Connection
-- Your frontend is configured to call `https://edupath-jmx6.onrender.com/api/v1`
+- Your frontend is configured to call `https://edupath-jmx6.onrender.com` for API requests
 - Make sure your backend is deployed and accessible
 - Check CORS settings on your backend to allow requests from your frontend domain
 
@@ -138,4 +138,3 @@ After deployment, verify:
 Your Dockerfile and configuration are production-ready for Render. Just push to your repository and create the web service on Render following the steps above.
 
 Good luck with your deployment! 🚀
-
