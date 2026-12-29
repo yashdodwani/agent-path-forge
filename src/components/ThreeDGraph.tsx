@@ -75,7 +75,7 @@ const Node = ({ module, position, status, onClick, onHover }: NodeProps) => {
           textShadow: '0 1px 3px rgba(0,0,0,0.8)',
         }}
       >
-        {module.module_name}
+        {module.module_name || (module as any).title || `Module ${module.id}`}
       </Html>
     </group>
   );
@@ -165,10 +165,12 @@ export const ThreeDGraph = ({ modules, onModuleClick }: ThreeDGraphProps) => {
       {/* Hover Tooltip */}
       {hoveredModule && (
         <div className="absolute top-4 left-4 glass p-4 rounded-lg max-w-xs">
-          <h4 className="font-semibold mb-1">{hoveredModule.module_name}</h4>
+          <h4 className="font-semibold mb-1">
+            {hoveredModule.module_name || (hoveredModule as any).title || `Module ${hoveredModule.id}`}
+          </h4>
           <p className="text-sm text-muted-foreground">{hoveredModule.description}</p>
           <div className="mt-2 text-xs text-muted-foreground">
-            {hoveredModule.estimated_time} • {hoveredModule.resources.length} resources
+            {hoveredModule.estimated_time || (hoveredModule as any).estimated_duration} • {hoveredModule.resources.length} resources
           </div>
         </div>
       )}

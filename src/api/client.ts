@@ -5,19 +5,26 @@ import {
   RoadmapResponse,
   ConversationResponse,
   Message,
+  ChatMessageResponse,
   ProgressUpdate,
+  ResourceClickPayload,
+  ResourceClickResponse,
+  SessionProgressResponse,
   HealthResponse,
   GenerateFromDocsPayload,
 } from '@/types/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/';
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/';
+const API_BASE_URL = configuredApiBaseUrl
+  .replace(/\/api\/v1\/?$/, '')
+  .replace(/\/+$/, '');
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 600000, // 600 seconds for cold starts and multi-step generation
+  timeout: 900000, // 600 seconds for cold starts and multi-step generation
 });
 
 // Request interceptor for error handling
@@ -70,15 +77,51 @@ export const conversationApi = {
     return response.data;
   },
 
-  sendMessage: async (conversationId: string, message: Message): Promise<void> => {
-    await apiClient.post(`/api/v1/sessions/${conversationId}/messages`, message);
+  sendMessage: async (
+    conversationId: number | string | null,
+    message: Message,
+    selectedModuleId?: number | null
+  ): Promise<ChatMessageResponse> => {
+    const payload = {
+      sender: message.sender,
+      text: message.text,
+      selected_module_id: selectedModuleId ?? undefined,
+    };
+    const url = conversationId
+      ? `/api/v1/sessions/${conversationId}/messages`
+      : '/api/v1/chat';
+    const response = await apiClient.post<ChatMessageResponse>(url, payload);
+    return response.data;
   },
 
-  updateProgress: async (conversationId: string, progress: ProgressUpdate): Promise<void> => {
+  getMessages: async (conversationId: number | string): Promise<Message[]> => {
+    const response = await apiClient.get<Message[]>(`/api/v1/sessions/${conversationId}/messages`);
+    return response.data;
+  },
+
+  updateProgress: async (conversationId: number | string, progress: ProgressUpdate): Promise<void> => {
     await apiClient.post(`/api/v1/sessions/${conversationId}/progress`, progress);
   },
 
-  regenerateRoadmap: async (conversationId: string): Promise<RoadmapResponse> => {
+  getProgress: async (conversationId: number | string): Promise<SessionProgressResponse> => {
+    const response = await apiClient.get<SessionProgressResponse>(
+      `/api/v1/sessions/${conversationId}/progress`
+    );
+    return response.data;
+  },
+
+  recordResourceClick: async (
+    conversationId: number | string,
+    payload: ResourceClickPayload
+  ): Promise<ResourceClickResponse> => {
+    const response = await apiClient.post<ResourceClickResponse>(
+      `/api/v1/sessions/${conversationId}/resource-click`,
+      payload
+    );
+    return response.data;
+  },
+
+  regenerateRoadmap: async (conversationId: number | string): Promise<RoadmapResponse> => {
     const response = await apiClient.post<RoadmapResponse>(`/api/v1/sessions/${conversationId}/regenerate`);
     return response.data;
   },

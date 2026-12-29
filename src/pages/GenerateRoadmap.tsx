@@ -29,7 +29,7 @@ const MAX_JD_FILE_SIZE_MB = 10;
 
 const GenerateRoadmap = () => {
   const navigate = useNavigate();
-  const { setModules, setUserProfile, setConversationId, setGapAnalysis } = useAppStore();
+  const { setModules, setUserProfile, setConversationId, setGapAnalysis, setMessages } = useAppStore();
 
   const [mode, setMode] = useState<Mode>('manual');
   const [isLoading, setIsLoading] = useState(false);
@@ -117,9 +117,6 @@ const GenerateRoadmap = () => {
     setIsLoading(true);
 
     try {
-      const conversation = await conversationApi.createConversation(formData);
-      setConversationId(conversation.conversation_id);
-
       const roadmap = await roadmapApi.generateRoadmap(formData);
 
       const modules = Array.isArray(roadmap)
@@ -139,12 +136,20 @@ const GenerateRoadmap = () => {
       setModules(modules);
       setUserProfile(formData);
       setGapAnalysis(null); // manual flow has no gap analysis
+      setMessages([]);
+
+      if (roadmap.roadmap_id) {
+        setConversationId(roadmap.roadmap_id);
+      } else {
+        const conversation = await conversationApi.createConversation(formData);
+        setConversationId(conversation.conversation_id);
+      }
 
       toast.success('Roadmap generated successfully!');
       navigate('/');
     } catch (error: any) {
       if (error.code === 'ECONNABORTED') {
-        toast.error('Backend is taking longer than expected. It might be starting up. Please try again in a moment.');
+        toast.error('Roadmap generation timed out. Check the backend logs before retrying.');
       } else {
         toast.error('Failed to generate roadmap. Please try again.');
       }
@@ -208,6 +213,7 @@ const GenerateRoadmap = () => {
 
       setModules(modules);
       setGapAnalysis(roadmap.gap_analysis ?? null);
+      setMessages([]);
       setUserProfile({
         name: docsName,
         current_role: '',
@@ -227,7 +233,7 @@ const GenerateRoadmap = () => {
       if (backendDetail) {
         toast.error(backendDetail);
       } else if (error.code === 'ECONNABORTED') {
-        toast.error('Backend is taking longer than expected. It might be starting up. Please try again in a moment.');
+        toast.error('Roadmap generation timed out. Check the backend logs before retrying.');
       } else {
         toast.error('Failed to generate roadmap. Please try again.');
       }

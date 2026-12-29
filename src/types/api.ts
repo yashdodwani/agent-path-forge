@@ -76,9 +76,41 @@ export interface Message {
   timestamp?: string;
 }
 
+export interface ChatMessageResponse {
+  message_id?: number | null;
+  assistant_message_id?: number | null;
+  roadmap_id?: number | null;
+  reply: string;
+  timestamp: string;
+  updated_progress?: Record<string, "not_started" | "in_progress" | "completed"> | null;
+}
+
 export interface ProgressUpdate {
   module_id: number;
   status: "not_started" | "in_progress" | "completed";
+}
+
+export interface ResourceClickPayload {
+  module_id: number;
+  resource_url: string;
+  resource_title?: string;
+  total_resources?: number;
+}
+
+export interface ResourceClickResponse {
+  roadmap_id: number;
+  module_index: number;
+  status: "not_started" | "in_progress" | "completed";
+  status_changed: boolean;
+  clicked_count: number;
+  total_resources: number;
+  clicked_urls: string[];
+}
+
+export interface SessionProgressResponse {
+  roadmap_id: number;
+  module_progress: Record<string, "not_started" | "in_progress" | "completed">;
+  clicked_resources: Record<string, string[]>;
 }
 
 export interface HealthResponse {
